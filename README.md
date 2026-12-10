@@ -14,6 +14,7 @@ no account or backend is required.
 - Restore a Bean Log backup
 - Use the app offline after it is first loaded
 - Install it as a standalone app on supported phones and desktops
+- Use the browser or device back button/gesture to close dialogs and stay in the app
 
 ## Run locally
 
