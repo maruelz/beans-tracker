@@ -1,0 +1,78 @@
+<!doctype html><html lang=en><head><meta charset=utf-8><meta name=viewport content="width=device-width,initial-scale=1,viewport-fit=cover"><link rel=manifest href=manifest.webmanifest><meta name=theme-color content="#9a4f1b"><link rel=icon href=icon-192.png sizes=192x192 type=image/png><link rel=apple-touch-icon href=icon-192.png><title>Bean Log</title>
+<style>
+:root{--bg:#fbf7f2;--s:#fff;--t:#1f1a17;--m:#6f655d;--a:#9a4f1b;--l:#e8ddd2;--g:#e0a100;color-scheme:light dark}
+@media(prefers-color-scheme:dark){:root{--bg:#171311;--s:#241e1b;--t:#f3ebe4;--m:#a89c93;--a:#c4733a;--l:#3a312c;--g:#f0b429}}
+*{box-sizing:border-box}body{margin:0;font:15px system-ui,sans-serif;background:var(--bg);color:var(--t);padding-bottom:60px}
+#top{position:sticky;top:0;z-index:2;background:var(--bg);padding:calc(env(safe-area-inset-top) + 8px) 14px 8px}
+header{display:flex;align-items:center;gap:8px;margin-bottom:8px}h1{font-size:20px;margin:0;flex:1}main{padding:4px 14px}
+.c{display:flex;gap:12px;background:var(--s);border:1px solid var(--l);border-radius:20px;padding:12px;margin:0 0 10px;cursor:pointer}.cb{flex:1;min-width:0}
+.th{width:64px;height:84px;flex:none;border-radius:10px;object-fit:cover;background:var(--bg)}.ph0{display:flex;align-items:center;justify-content:center;border:1px dashed var(--l);color:var(--m);font-size:11px;text-align:center}
+.st{color:var(--g);letter-spacing:1px;margin:2px 0}.sn{font-size:13px;color:var(--m);display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden;white-space:pre-line}
+button{font:inherit;border:0;border-radius:20px;padding:9px 16px;background:var(--l);color:var(--t);touch-action:manipulation}.p{background:var(--a);color:#fff}.row{display:flex;gap:8px;align-items:center;flex-wrap:wrap}.m{color:var(--m)}
+.chip{padding:6px 12px;font-size:13px}.on{background:var(--a);color:#fff}.sb{background:none;font-size:32px;padding:0 4px;line-height:1.1}
+input,textarea{width:100%;font:inherit;padding:10px;border-radius:12px;border:1px solid var(--l);background:var(--s);color:var(--t)}input[type=checkbox]{width:auto}.sr{display:flex;gap:8px;margin-bottom:8px}.sr input{width:auto;min-width:0;font-size:16px}
+label{display:block;margin:10px 0 2px;color:var(--m);font-size:13px}h3{margin:18px 0 6px}
+#sh,#zm{position:fixed;inset:0;z-index:5;display:flex}#sh{background:#0007;align-items:flex-end}#zm{background:#000d;align-items:center;justify-content:center;padding:16px;z-index:9}#sh[hidden],#zm[hidden]{display:none}
+.bx{background:var(--s);width:100%;max-height:92vh;overflow:auto;border-radius:24px 24px 0 0;padding:18px}#zm img{max-width:100%;max-height:100%;object-fit:contain}img.z{cursor:zoom-in}
+.ti{display:flex;gap:10px;align-items:center;margin:4px 0}.ti label{margin:0}
+</style></head><body>
+<div id=top><header><h1>Bean Log</h1><button class=p aria-label="Add bean" onclick="beanF()">+ ☕</button><button aria-label=Settings onclick=settings()>⚙</button></header><div class=sr><input id=q type=search placeholder="Bean name…" list=nl autocomplete=off style="flex:2 1 0"><input id=qr type=search placeholder="Roaster…" list=rl2 autocomplete=off style="flex:1 1 0"></div><datalist id=nl></datalist><datalist id=rl2></datalist><div class=row id=fl></div></div>
+<main id=m></main><div id=sh hidden></div><div id=zm hidden></div>
+<script>
+const $=s=>document.querySelector(s),uid=()=>Math.random().toString(36).slice(2,10),esc=s=>String(s??'').replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
+const norm=s=>String(s??'').normalize('NFD').replace(/[\u0300-\u036f]/g,'').toLowerCase(),fd=d=>d?d.split('-').reverse().join('-'):'';
+const RL=['Awful','Bad','Fine','Very good','Outstanding'],stars=n=>n?'★'.repeat(n)+'☆'.repeat(5-n):'<span class=m>unrated</span>';
+let db={beans:[]},flt='all',srt='d';
+const idb=new Promise(r=>{const q=indexedDB.open('beanlog',1);q.onupgradeneeded=()=>{q.result.createObjectStore('kv');q.result.createObjectStore('ph')};q.onsuccess=()=>r(q.result)});
+const tx=async(s,m,f)=>{const d=await idb;return new Promise((r,j)=>{const t=d.transaction(s,m),o=f(t.objectStore(s));t.oncomplete=()=>r(o&&o.result);t.onabort=t.onerror=()=>j(t.error)})};
+const save=()=>tx('kv','readwrite',o=>o.put(db,'data')).catch(e=>{alert('Could not save. Export a backup now.');throw e});
+const putPh=async d=>{const id=uid();await tx('ph','readwrite',o=>o.put(d,id));return id};
+const pc=new Map(),gp=async id=>pc.has(id)?pc.get(id):(pc.set(id,await tx('ph','readonly',o=>o.get(id))||''),pc.get(id));
+const hyd=r=>r.querySelectorAll('img[data-p]').forEach(async i=>i.src=await gp(i.dataset.p));
+const shrink=b=>new Promise(r=>{const i=new Image;i.onload=()=>{const k=Math.min(1,1000/Math.max(i.width,i.height)),c=document.createElement('canvas');c.width=i.width*k;c.height=i.height*k;c.getContext('2d').drawImage(i,0,0,c.width,c.height);r(c.toDataURL('image/jpeg',.7))};i.onerror=()=>r(null);i.src=URL.createObjectURL(b)});
+const sh=$('#sh'),zm=$('#zm'),close=()=>{sh.hidden=true;sh.innerHTML=''};sh.onclick=e=>{if(e.target==sh)close()};zm.onclick=()=>{zm.hidden=true;zm.innerHTML=''};
+document.addEventListener('click',e=>{const i=e.target.closest?.('img.z');if(!i||!i.src)return;e.stopPropagation();e.preventDefault();zm.innerHTML='';const b=new Image;b.src=i.src;zm.append(b);zm.hidden=false},true);
+const toast=t=>{let d=$('#ts');if(!d){d=document.createElement('div');d.id='ts';d.style.cssText='position:fixed;bottom:calc(env(safe-area-inset-bottom) + 24px);left:50%;transform:translateX(-50%);background:var(--t);color:var(--bg);padding:8px 14px;border-radius:16px;font-size:13px;z-index:10';document.body.append(d)}d.textContent=t;d.hidden=false;clearTimeout(d._t);d._t=setTimeout(()=>d.hidden=true,3000)};
+
+const ed=b=>b.date||(b.createdAt||'').slice(0,10);let dk='';
+function render(){const qs=$('#q').value,rs=$('#qr').value,q=norm(qs).split(/\s+/).filter(Boolean),r=norm(rs).trim(),k=r+'|'+db.beans.map(b=>b.name+'\u0001'+b.roaster).join('\u0002');
+ if(k!==dk){dk=k;const o=a=>[...new Set(a.filter(Boolean))].sort((x,y)=>norm(x).localeCompare(norm(y))).map(x=>`<option value="${esc(x)}">`).join('');$('#rl2').innerHTML=o(db.beans.map(b=>b.roaster));$('#nl').innerHTML=o(db.beans.filter(b=>!r||norm(b.roaster).includes(r)).map(b=>b.name))};
+ $('#fl').innerHTML=[['all','All'],['hi','★4+'],['lo','Avoid ≤★2']].map(([k,l])=>`<button class="chip ${flt==k?'on':''}" onclick="flt='${k}';render()">${l}</button>`).join('')+`<span class=m>·</span><button class=chip onclick="srt=srt=='d'?'a':'d';render()">${srt=='d'?'Recent first':'A–Z'}</button>`;
+ const L=db.beans.filter(b=>{const h=norm([b.name,b.roaster,b.notes].join(' '));return q.every(w=>h.includes(w))&&(!r||norm(b.roaster).includes(r))&&(flt=='all'||(flt=='hi'?b.rating>=4:b.rating>=1&&b.rating<=2))}).sort((a,b)=>srt=='a'?norm(a.name).localeCompare(norm(b.name)):ed(b).localeCompare(ed(a))||(b.createdAt||'').localeCompare(a.createdAt||''));
+ $('#m').innerHTML=(L.length?`<div class=m style="font-size:12px;margin:0 0 8px">${L.length} of ${db.beans.length} beans</div>`:'')+(L.map(b=>`<div class=c onclick="beanF('${b.id}')">${b.photos?.[0]?`<img class="th z" data-p=${b.photos[0]}>`:'<div class="th ph0">no photo</div>'}<div class=cb><b>${esc(b.name)}</b><div class=m>${esc(b.roaster)}${ed(b)?' · '+fd(ed(b)):''}</div><div class=st>${stars(b.rating)}</div>${b.notes?`<div class=sn>${esc(b.notes)}</div>`:''}</div></div>`).join('')||`<p class=m>${!db.beans.length?'No beans yet. Add one with + ☕, or import from Beanconqueror in ⚙.':qs||rs?`Nothing matches “${esc([qs,rs].filter(Boolean).join(' · '))}”. Not tried yet.`:'No beans match this filter.'}</p>`);hyd($('#m'))}
+$('#q').oninput=$('#qr').oninput=render;
+
+function beanF(id){const b=id?db.beans.find(x=>x.id==id):null;let rt=b?.rating||0;const ph=b?.photos||[],R=[...new Set(db.beans.map(x=>x.roaster).filter(Boolean))];
+ sh.hidden=false;sh.innerHTML=`<div class=bx><h3 style="margin-top:0">${b?'Edit bean':'Add bean'}</h3><label>Name</label><input id=fn value="${esc(b?.name)}" autocomplete=off><div id=dup style="font-size:13px;margin-top:4px"></div><label>Roaster</label><input id=fr value="${esc(b?.roaster)}" list=rl autocomplete=off><datalist id=rl>${R.map(x=>`<option value="${esc(x)}">`).join('')}</datalist><label>Rating (tap again to clear)</label><div class=row id=fs style="gap:0"></div><div class=m id=fsl style="font-size:13px"></div><label>Photos</label>${ph.map(p=>`<div class=ti><img class="th z" data-p=${p}><label><input type=checkbox name=rmp value=${p}> Remove</label></div>`).join('')}<input type=file id=fp accept=image/* multiple><label>Notes (origin, process, variety, taste, verdict)</label><textarea id=fnt rows=5>${esc(b?.notes)}</textarea><label>Date tried / bought (optional)</label><input type=date id=fdt value="${b?ed(b):new Date().toLocaleDateString('en-CA')}"><div class=row style="margin-top:14px"><button class=p id=ok>Save</button><button id=cx>Cancel</button>${b?'<button id=dl>Delete</button>':''}</div></div>`;
+ hyd(sh);const dr=()=>{$('#fs').innerHTML=[1,2,3,4,5].map(i=>`<button type=button class=sb data-i=${i} style="color:${i<=rt?'var(--g)':'var(--m)'}">${i<=rt?'★':'☆'}</button>`).join('');$('#fsl').textContent=rt?rt+' · '+RL[rt-1]:'Not rated'};dr();
+ $('#fs').onclick=e=>{const x=e.target.closest('[data-i]');if(!x)return;rt=rt==+x.dataset.i?0:+x.dataset.i;dr()};
+ $('#fn').oninput=()=>{const n=norm($('#fn').value).trim(),L=n.length<3?[]:db.beans.filter(x=>x.id!=b?.id&&x.name.length>2&&(norm(x.name).includes(n)||n.includes(norm(x.name)))).slice(0,4);$('#dup').innerHTML=L.map(x=>`⚠ Already had: <b>${esc(x.name)}</b> · ${esc(x.roaster)} · <span class=st>${stars(x.rating)}</span>`).join('<br>')};
+ $('#cx').onclick=close;
+ $('#ok').onclick=async()=>{const name=$('#fn').value.trim();if(!name){alert('Name required');return}const rm=[...sh.querySelectorAll('[name=rmp]:checked')].map(x=>x.value),nw=[];for(const f of $('#fp').files){const d=await shrink(f);if(d)nw.push(await putPh(d))}
+  const o=b||{id:uid(),createdAt:new Date().toISOString()};Object.assign(o,{name,roaster:$('#fr').value.trim(),rating:rt,notes:$('#fnt').value.trim(),date:$('#fdt').value||null,photos:[...ph.filter(x=>!rm.includes(x)),...nw]});if(!b)db.beans.push(o);await save();close();render()};
+ if(b)$('#dl').onclick=async()=>{if(confirm('Delete this bean?')){db.beans=db.beans.filter(x=>x!=b);await save();close();render()}}}
+
+function settings(){sh.hidden=false;sh.innerHTML=`<div class=bx><h3 style="margin-top:0">Import from Beanconqueror</h3><p class=m style="font-size:13px">Pick the backup .zip (or .json). Optionally pick photo files in the same selection (e.g. the beanconqueror_image*.jpg files) to attach pictures. Only beans are read; brews and gear are ignored. Re-importing skips beans already imported.</p><input type=file id=bc accept=".zip,.json,image/*" multiple><h3>Backup</h3><p class=m>${db.beans.length} beans · last backup: ${db.lastBackup?.slice(0,10)||'never'}</p><button class=p onclick="exp(1)">Export with photos</button> <button onclick="exp(0)">Export without</button><label>Restore backup (replaces current data)</label><input type=file id=rb accept=.json><div class=row style="margin-top:14px"><button id=cx>Close</button></div></div>`;$('#cx').onclick=close;$('#bc').onchange=e=>{const f=[...e.target.files];close();bcImport(f)};$('#rb').onchange=e=>imp(e.target.files[0])}
+async function exp(p){db.lastBackup=new Date().toISOString();await save();const d={app:'bean-log',...JSON.parse(JSON.stringify(db))};if(p){const k=await tx('ph','readonly',o=>o.getAllKeys()),v=await tx('ph','readonly',o=>o.getAll());d.photos=Object.fromEntries(k.map((x,i)=>[x,v[i]]))}const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([JSON.stringify(d)],{type:'application/json'}));a.download='bean-log-'+new Date().toLocaleDateString('en-CA')+'.json';a.click();close()}
+async function imp(f){if(!f||!confirm('Replace all current data?'))return;try{const d=JSON.parse(await f.text());if(d.app!=='bean-log')throw 0;for(const[k,v]of Object.entries(d.photos||{}))await tx('ph','readwrite',o=>o.put(v,k));delete d.photos;delete d.app;db=d;db.beans||=[];pc.clear();await save();close();render()}catch{alert('Not a Bean Log backup')}}
+
+/* ---- Beanconqueror import: minimal zip reader (central directory + native inflate) ---- */
+async function unzip(file){const u=new Uint8Array(await file.arrayBuffer()),v=new DataView(u.buffer),out=[];let e=u.length-22;while(e>=0&&v.getUint32(e,true)!=0x06054b50)e--;if(e<0)throw 0;const n=v.getUint16(e+10,true);let p=v.getUint32(e+16,true);
+ for(let i=0;i<n;i++){const m=v.getUint16(p+10,true),cs=v.getUint32(p+20,true),nl=v.getUint16(p+28,true),xl=v.getUint16(p+30,true),cl=v.getUint16(p+32,true),lo=v.getUint32(p+42,true),name=new TextDecoder().decode(u.subarray(p+46,p+46+nl));p+=46+nl+xl+cl;if(name.endsWith('/'))continue;
+  const s=lo+30+v.getUint16(lo+26,true)+v.getUint16(lo+28,true);let d=u.subarray(s,s+cs);if(m==8)d=new Uint8Array(await new Response(new Blob([d]).stream().pipeThrough(new DecompressionStream('deflate-raw'))).arrayBuffer());out.push({name,blob:new Blob([d])})}return out}
+async function bcImport(files){const J=[],img=new Map(),add=(n,b)=>{const k=n.split('/').pop();/\.(jpe?g|png|webp|gif|heic)$/i.test(k)?img.set(k,b):J.push([n,b])};
+ for(const f of files){if(/\.zip$/i.test(f.name)){try{(await unzip(f)).forEach(x=>add(x.name,x.blob))}catch{alert('Could not read '+f.name);return}}else add(f.name,f)}
+ const all=[],seen=[];for(const[n,b]of J){try{const d=JSON.parse(await b.text());seen.push(n+' ['+Object.keys(d).slice(0,5)+']');if(Array.isArray(d.BEANS))all.push(...d.BEANS)}catch{}}
+ if(!all.length){alert('No BEANS list found. Files read: '+(seen.join('; ')||'none'));return}
+ const dOf=x=>{const t=+x.config?.unix_timestamp,ts=t?new Date(t>1e11?t:t*1000):null;return{date:(x.buyDate||x.roastingDate||'').slice(0,10)||(ts?ts.toLocaleDateString('en-CA'):null),at:ts?ts.toISOString():null}};
+ const bySrc=new Map(db.beans.filter(b=>b.src).map(b=>[b.src,b]));let fx=0;for(const x of all){const b=bySrc.get(x.config?.uuid);if(!b)continue;const d=dOf(x);if(!b.date&&d.date){b.date=d.date;fx++}if(d.at)b.createdAt=d.at}if(fx){await save();render()}
+ const mx=Math.max(0,...all.map(x=>+x.rating||0)),sc=mx>5?[10,20,50,100].find(s=>s>=mx)||mx:5,nw=all.filter(x=>x?.name&&!bySrc.has(x.config?.uuid));
+ if(!nw.length){alert(fx?`No new beans. Filled in missing dates on ${fx} existing beans.`:'Nothing new: all '+all.length+' beans are already imported.');return}
+ if(!confirm(`Found ${all.length} beans, ${nw.length} new. ${img.size} photo file${img.size==1?'':'s'} available.${sc!=5?` Ratings rescaled from /${sc} to /5.`:''} Import?`))return;
+ let np=0;for(const x of nw){const ph=[];for(const a of x.attachments||[]){const b=img.get(String(a).split('/').pop());if(b){const d=await shrink(b);if(d){ph.push(await putPh(d));np++}}}
+  const info=(x.bean_information||[]).map(i=>['country','region','farm','variety','processing','elevation'].map(k=>i?.[k]).filter(Boolean).join(' · ')).filter(Boolean).join(' / ');
+  db.beans.push({id:uid(),src:x.config?.uuid||null,name:x.name,roaster:x.roaster||'',rating:Math.max(0,Math.min(5,Math.round((+x.rating||0)/sc*5))),notes:[x.aromatics,info,x.note,x.url].map(s=>String(s||'').trim()).filter(Boolean).join('\n'),date:dOf(x).date,photos:ph,createdAt:dOf(x).at||new Date().toISOString()})}
+ await save();render();toast(`Imported ${nw.length} beans, ${np} photos`)}
+
+(async()=>{db=(await tx('kv','readonly',o=>o.get('data')))||{beans:[]};db.beans||=[];navigator.storage?.persist?.();navigator.serviceWorker?.register('sw.js');render()})();
+</script></body></html>
