@@ -37,10 +37,20 @@ Bean Log uses IndexedDB in the current browser profile:
 - Bean records and settings are stored in the `beanlog` database
 - Photos are stored separately in IndexedDB
 - Data is not synchronized between devices
-- Clearing browser storage removes the app data
+- Clearing site data removes Bean Log's data and can also remove data belonging
+  to other apps hosted on the same site/origin
 
-Use **Settings > Export with photos** regularly to keep a portable backup.
-The exported JSON can be restored through **Settings > Restore backup**.
+Use **Settings > Export with photos** regularly, then keep the downloaded JSON
+somewhere separate from the browser/device (for example, in a backed-up files
+folder or cloud drive). Confirm the download completed. The exported JSON can
+be restored through **Settings > Restore backup**; restoring replaces current
+Bean Log data.
+
+Avoid clearing all browser/site data as a way to reset Bean Log: browsers apply
+that action to the whole origin, not just this app. Bean Log's service worker
+only removes its own named Cache Storage entries during updates, but this
+cannot protect IndexedDB (or other origin-wide browser storage) if site data is
+cleared.
 
 ## Importing from Beanconqueror
 
