@@ -7,8 +7,8 @@ no account or backend is required.
 ## Features
 
 - Search and filter beans by name, roaster, rating, or notes
-- Record ratings from 1 to 5 stars
-- Attach photos to individual beans
+- Track dates, ratings, and optional notes for each purchase
+- Attach multiple photos to individual beans
 - Import a Beanconqueror `.zip` or `.json` backup
 - Export complete backups with or without photos
 - Restore a Bean Log backup
